@@ -1,0 +1,94 @@
+# Static analysis for the driver app.
+#
+# `flutter_lints` is the floor, not the ceiling. Everything added below is here
+# because it catches a class of bug or drift that has already cost time in this
+# package, or because it settles a style question so review does not have to.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+    # Generated. Regenerated from the ARB and the DTOs, so a lint here would be
+    # unfixable without editing output that the next build overwrites.
+    - lib/l10n/app_localizations*.dart
+    - "**/*.freezed.dart"
+    - "**/*.g.dart"
+
+  language:
+    # An implicit downcast from dynamic is how a JSON field of the wrong type
+    # becomes a crash three layers away from the response that carried it. The
+    # data layer casts deliberately instead — see data/api/json.dart.
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+  errors:
+    # A failure the analyzer merely mentions is a failure that ships. These are
+    # the ones worth stopping a build for.
+    always_declare_return_types: error
+    avoid_dynamic_calls: error
+    unawaited_futures: error
+    use_build_context_synchronously: error
+    # The app is not on the network in a test, and a stray print in a driver's
+    # console is nobody's debugging aid.
+    avoid_print: error
+
+linter:
+  rules:
+    # --- correctness ---
+    # An unawaited future is how "sign out, then clear the session" silently
+    # becomes "sign out and clear the session, in either order".
+    unawaited_futures: true
+    avoid_dynamic_calls: true
+    avoid_slow_async_io: true
+    avoid_type_to_string: true
+    cancel_subscriptions: true
+    close_sinks: true
+    literal_only_boolean_expressions: true
+    no_adjacent_strings_in_list: true
+    only_throw_errors: true
+    test_types_in_equals: true
+    throw_in_finally: true
+    unnecessary_null_checks: true
+    unnecessary_statements: true
+    # A ChangeNotifier or TextEditingController that is never disposed leaks for
+    # the life of the process. Every screen here owns several.
+    always_declare_return_types: true
+
+    # --- clarity ---
+    # `lib/` imports its own files relatively and the rest by package. Mixing the
+    # two means the same file can be imported twice under two identities, with
+    # two copies of its top-level state.
+    prefer_relative_imports: true
+    directives_ordering: true
+    prefer_single_quotes: true
+    unnecessary_parenthesis: true
+    unnecessary_await_in_return: true
+    unnecessary_lambdas: true
+    avoid_redundant_argument_values: true
+    prefer_final_locals: true
+    prefer_final_in_for_each: true
+    # A bare `bool` in a positional slot reads as nothing at the call site;
+    # `expand: true` reads as something.
+    avoid_positional_boolean_parameters: true
+    avoid_unused_constructor_parameters: true
+    prefer_asserts_in_initializer_lists: true
+    use_string_buffers: true
+    # Trailing commas are what keep a widget tree's diff to the line that
+    # actually changed.
+    require_trailing_commas: true
+
+    # --- deliberately off ---
+    # public_member_api_docs: this is an application, not a package; the doc
+    # comments here explain decisions, and a rule demanding one per member turns
+    # them into noise that nobody reads.
+    #
+    # sort_pub_dependencies: the dependencies in pubspec.yaml are grouped by what
+    # they are for, each with a comment saying why it is there and what its
+    # licence is. Alphabetical order would scatter those groups.

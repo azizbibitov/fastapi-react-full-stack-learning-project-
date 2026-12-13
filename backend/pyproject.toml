@@ -1,0 +1,23 @@
+[project]
+name = "drivers-app-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi", "uvicorn[standard]", "pydantic-settings", "sqlmodel", "alembic", "psycopg[binary]"]
+
+[dependency-groups]
+dev = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+# Ruff only formats and sorts imports.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["I"]
