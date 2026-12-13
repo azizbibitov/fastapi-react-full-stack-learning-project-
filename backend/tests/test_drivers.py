@@ -14,7 +14,7 @@ def test_blank_name_or_phone_is_422(client):
     assert client.post("/api/v1/drivers", json={"name": "A"}).status_code == 422
 
 
-def test_patch_sets_status(client):
+def test_patch_changes_only_sent_fields(client):
     driver_id = client.post("/api/v1/drivers", json={"name": "Batyr", "phone": "1"}).json()["id"]
     patched = client.patch(f"/api/v1/drivers/{driver_id}", json={"status": "inactive"}).json()
     assert (patched["name"], patched["phone"], patched["status"]) == ("Batyr", "1", "inactive")
@@ -25,4 +25,4 @@ def test_delete_then_404(client):
     assert client.delete(f"/api/v1/drivers/{driver_id}").status_code == 204
     assert client.get("/api/v1/drivers").json() == []
     assert client.delete(f"/api/v1/drivers/{driver_id}").status_code == 404
-    assert client.patch(f"/api/v1/drivers/{driver_id}", json={"status": "active"}).status_code == 404
+    assert client.patch(f"/api/v1/drivers/{driver_id}", json={"name": "X"}).status_code == 404

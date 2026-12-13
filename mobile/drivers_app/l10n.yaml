@@ -1,0 +1,16 @@
+# Drives `flutter gen-l10n`, which also runs as part of `flutter pub get`
+# because pubspec.yaml sets `generate: true`.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppL10n
+
+# Generated into lib/ rather than into the deprecated synthetic package under
+# .dart_tool: a real file is one the analyzer, an IDE's go-to-definition, and
+# code review can all see. The generated files are committed, like the freezed
+# and json_serializable output.
+output-dir: lib/l10n
+
+# Every string the app shows has to exist in the template. Once a second locale
+# lands, a missing translation there is a warning; a missing one here is a bug.
+required-resource-attributes: true

@@ -1,38 +1,50 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { errorMessage } from "../../../lib/errors";
-import { DRIVERS_KEY, createDriver, deleteDriver, setDriverStatus, useDrivers, type Driver } from "../api/drivers";
+import { normalizeError } from "@/lib/errors";
+import { Messages } from "@/lib/messages";
+import {
+  createDriver,
+  deleteDriver,
+  refreshDrivers,
+  setDriverStatus,
+  useDriverRoster,
+  type Driver,
+  type DriverStatus
+} from "../../api/drivers";
+import { isActiveDriver } from "../../lib/driverAlerts";
 
-export default function DriversPage() {
+//
+function DriversPage() {
   const client = useQueryClient();
-  const drivers = useDrivers();
-  // After any change, re-read the list from the server.
-  const refresh = () => client.invalidateQueries({ queryKey: DRIVERS_KEY });
+  const roster = useDriverRoster();
 
   const create = useMutation({
-    mutationFn: createDriver,
-    onSuccess: () => toast.success("Driver added."),
-    onError: (error) => toast.error(errorMessage(error, "Unable to save driver.")),
-    onSettled: refresh
+    mutationFn: (payload: { name: string; phone: string }) => createDriver(payload),
+    onSuccess: () => toast.success(Messages.Drivers.List.ADDED.message),
+    onError: (error) => toast.error(normalizeError(error, Messages.Drivers.List.SAVE_FAILED.message)),
+    onSettled: () => refreshDrivers(client)
   });
+  // One toast reports the outcome of each status change.
   const setStatus = useMutation({
-    mutationFn: (driver: Driver) => setDriverStatus(driver.id, driver.status === "active" ? "inactive" : "active"),
-    onSettled: refresh
+    mutationFn: ({ driver, status }: { driver: Driver; status: DriverStatus }) =>
+      setDriverStatus(driver.id, status),
+    meta: { errorHandled: true },
+    onSettled: () => refreshDrivers(client)
   });
   const toggleStatus = (driver: Driver) => {
-    const activating = driver.status !== "active";
-    toast.promise(setStatus.mutateAsync(driver), {
+    const activating = !isActiveDriver(driver);
+    toast.promise(setStatus.mutateAsync({ driver, status: activating ? "active" : "inactive" }), {
       loading: `${activating ? "Activating" : "Deactivating"} ${driver.name}…`,
       success: `${driver.name} ${activating ? "activated" : "deactivated"}.`,
-      error: (error) => errorMessage(error, "Unable to update driver.")
+      error: (error) => normalizeError(error, Messages.Drivers.List.UPDATE_FAILED.message)
     });
   };
   const remove = useMutation({
     mutationFn: (driver: Driver) => deleteDriver(driver.id),
-    onSuccess: () => toast.success("Driver removed."),
-    onError: (error) => toast.error(errorMessage(error, "Unable to remove driver.")),
-    onSettled: refresh
+    onSuccess: () => toast.success(Messages.Drivers.List.REMOVED.message),
+    onError: (error) => toast.error(normalizeError(error, Messages.Drivers.List.REMOVE_FAILED.message)),
+    onSettled: () => refreshDrivers(client)
   });
 
   const [name, setName] = useState("");
@@ -54,12 +66,12 @@ export default function DriversPage() {
         </button>
       </form>
 
-      {drivers.isPending && <p>Loading…</p>}
-      {drivers.isError && <p className="text-red-600">{errorMessage(drivers.error, "Drivers couldn't be loaded.")}</p>}
-      {drivers.data?.length === 0 && <p className="text-slate-500">No drivers yet.</p>}
+      {roster.isPending && <p>Loading…</p>}
+      {roster.isError && <p className="text-red-600">{normalizeError(roster.error, "Drivers couldn't be loaded.")}</p>}
+      {roster.data?.length === 0 && <p className="text-slate-500">No drivers yet.</p>}
 
       <ul className="divide-y rounded border">
-        {drivers.data?.map((d) => (
+        {roster.data?.map((d) => (
           <li key={d.id} className="flex items-center gap-3 p-3">
             <div className="flex-1">
               <div className="font-medium">{d.name}</div>
@@ -77,3 +89,5 @@ export default function DriversPage() {
     </div>
   );
 }
+
+export default DriversPage;

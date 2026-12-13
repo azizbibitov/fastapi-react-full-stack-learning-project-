@@ -1,53 +1,71 @@
 import 'package:flutter/material.dart';
 
-import 'drivers_controller.dart';
+import '../../app_services.dart';
+import '../../domain/models.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
+import '../../ui/components/app_snack_bar.dart';
+import 'state/drivers_controller.dart';
+import 'state/drivers_state.dart';
 
+/// The list of drivers: add, switch status, delete.
 class DriversScreen extends StatefulWidget {
-  const DriversScreen({super.key, required this.controller});
-
-  final DriversController controller;
+  const DriversScreen({super.key});
 
   @override
   State<DriversScreen> createState() => _DriversScreenState();
 }
 
 class _DriversScreenState extends State<DriversScreen> {
-  DriversController get _drivers => widget.controller;
+  DriversController? _controller;
+
+  DriversController get _drivers => _controller!;
 
   @override
-  void initState() {
-    super.initState();
-    _drivers.load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller == null) {
+      final services = AppServicesScope.of(context);
+      _controller = DriversController(services.drivers);
+      _controller!.load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
   }
 
   Future<void> _showAddDialog() async {
+    final l10n = context.l10n;
     final name = TextEditingController();
     final phone = TextEditingController();
     final added = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('New driver'),
+        title: Text(l10n.driverAddTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: l10n.driverNameLabel),
             ),
             TextField(
               controller: phone,
-              decoration: const InputDecoration(labelText: 'Phone'),
+              decoration: InputDecoration(labelText: l10n.driverPhoneLabel),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.actionCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Add'),
+            child: Text(l10n.actionAdd),
           ),
         ],
       ),
@@ -59,39 +77,35 @@ class _DriversScreenState extends State<DriversScreen> {
     }
   }
 
-  /// Runs [action], then shows its error, if any, in a snackbar.
+  /// Runs a change, then shows its failure, if any.
   Future<void> _act(Future<void> Function() action) async {
     await action();
-    final error = _drivers.error;
-    if (!mounted || error == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(error)));
+    if (!mounted) return;
+
+    final failure = _drivers.submission.failure;
+    if (failure != null) {
+      AppSnackbarManager.showFailure(context, failure);
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Drivers')),
+    appBar: AppBar(title: Text(context.l10n.driversTitle)),
     floatingActionButton: FloatingActionButton(
       onPressed: _showAddDialog,
       child: const Icon(Icons.add),
     ),
     body: ListenableBuilder(
       listenable: _drivers,
-      builder: (context, _) {
-        final drivers = _drivers.drivers;
-        final error = _drivers.error;
-        if (drivers == null) {
-          return Center(
-            child: error == null
-                ? const CircularProgressIndicator()
-                : Text(error),
-          );
-        }
-        if (drivers.isEmpty) {
-          return const Center(child: Text('No drivers yet.'));
-        }
-        return RefreshIndicator(
+      builder: (context, _) => switch (_drivers.state) {
+        DriversLoading() => const Center(child: CircularProgressIndicator()),
+        DriversFailed(:final failure) => Center(
+          child: Text(failure.text(context.l10n)),
+        ),
+        DriversLoaded(isEmpty: true) => Center(
+          child: Text(context.l10n.driversEmptyMessage),
+        ),
+        DriversLoaded(:final drivers) => RefreshIndicator(
           onRefresh: _drivers.load,
           child: ListView(
             children: [
@@ -100,7 +114,7 @@ class _DriversScreenState extends State<DriversScreen> {
                   title: Text(driver.name),
                   subtitle: Text(driver.phone),
                   leading: Switch(
-                    value: driver.isActive,
+                    value: driver.status == DriverStatus.active,
                     onChanged: (_) => _act(() => _drivers.toggle(driver)),
                   ),
                   trailing: IconButton(
@@ -110,7 +124,7 @@ class _DriversScreenState extends State<DriversScreen> {
                 ),
             ],
           ),
-        );
+        ),
       },
     ),
   );
