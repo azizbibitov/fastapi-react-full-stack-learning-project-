@@ -1,5 +1,4 @@
-"""What the API accepts and returns. Separate from the table."""
-from datetime import datetime
+"""What the API accepts. Separate from the table, as in Plata."""
 from typing import Annotated
 
 from pydantic import BaseModel, StringConstraints
@@ -16,16 +15,4 @@ class DriverCreate(BaseModel):
 
 
 class DriverUpdate(BaseModel):
-    """Every field optional: send only what changes."""
-
-    name: Name | None = None
-    phone: Phone | None = None
-    status: DriverStatus | None = None
-
-
-class DriverResponse(BaseModel):
-    id: int
-    name: str
-    phone: str
     status: DriverStatus
-    created_at: datetime
